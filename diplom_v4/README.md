@@ -3,8 +3,8 @@
 ### 1. Клонирование репозитория
 
 ```bash
-git 
-cd 
+git https://github.com/FerzGT/Diplom_4V/tree/main/diplom_v4
+cd diplom_v4
 ```
 
 ### 2. Установка зависимостей
