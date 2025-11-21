@@ -1,25 +1,26 @@
 let selectedDate = null;
+
 document.addEventListener('DOMContentLoaded', () => {
     const container = document.querySelector('.main');
     const days = document.querySelectorAll('.page-nav__day');
 
+    // Первичная загрузка данных при стартовой загрузке страницы
     fetch('/api/client-data')
         .then(response => response.json())
         .then(data => {
-            dateNavigation();
+            dateNavigation(); // Инициализация навигации по датам
             renderMovies(data);
         })
         .catch(err => {
             console.error('Ошибка загрузки данных:', err);
         });
 
-    // Рендеринг фильмов и сеансов
+    // Основная функция для рендеринга фильмов и сеансов
     function renderMovies(data) {
         container.innerHTML = '';
 
         data.movies.forEach(movie => {
             const movieScreenings = data.screenings.filter(s => s.movie_id === movie.id);
-
             if (movieScreenings.length === 0) return;
 
             const movieSection = document.createElement('section');
@@ -43,18 +44,18 @@ document.addEventListener('DOMContentLoaded', () => {
 
             const halls = [...new Set(movieScreenings.map(s => s.hall_id))];
             halls.forEach(hallId => {
-                const hallName = data.halls.find(h => h.id === hallId).name;
-                if (!hallName) return;
+                const hallData = data.halls.find(h => h.id === hallId);
+                const hallName = hallData ? hallData.name : 'Неизвестный зал';
 
-                const hallSection  = document.createElement('div');
+                const hallSection = document.createElement('div');
                 hallSection.classList.add('movie-seances__hall');
                 hallSection.innerHTML = `<h3 class="movie-seances__hall-title">${hallName}</h3>`;
 
-                const screeningsList  = document.createElement('ul');
-                screeningsList .classList.add('movie-seances__list');
+                const screeningsList = document.createElement('ul');
+                screeningsList.classList.add('movie-seances__list');
 
-                movieScreenings.filter(s => s.hall_id === hallId).forEach(s=> {
-                    const screeningItem  = document.createElement('li');
+                movieScreenings.filter(s => s.hall_id === hallId).forEach(s => {
+                    const screeningItem = document.createElement('li');
                     screeningItem.classList.add('movie-seances__time-block');
                     screeningItem.innerHTML = `<a class="movie-seances__time" href="/hall/${s.id}">${s.start_time}</a>`;
                     screeningsList.appendChild(screeningItem);
@@ -68,16 +69,23 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // Навигация по датам
+    // Функция для обработки навигации по датам
     function dateNavigation() {
-     /*  days.forEach(day => {
+        days.forEach(day => {
             day.addEventListener('click', e => {
                 e.preventDefault();
 
+                // Снимаем выделение со всех дней
                 days.forEach(d => d.classList.remove('page-nav__day_chosen'));
+
+                // Выделяем выбранный
                 day.classList.add('page-nav__day_chosen');
 
-                fetch('/api/client-data')
+                // Устанавливаем выбранную дату, предполагая, что есть data-date
+                selectedDate = day.dataset.date; 
+
+                // Загружаем данные по выбранной дате
+                fetch('/api/client-data' + (selectedDate ? `?date=${selectedDate}` : ''))
                     .then(response => response.json())
                     .then(data => {
                         renderMovies(data);
@@ -86,31 +94,6 @@ document.addEventListener('DOMContentLoaded', () => {
                         console.error('Ошибка обновления данных:', err);
                     });
             });
-        });*/
-        days.forEach(day => {
-        day.addEventListener('click', e => {
-            e.preventDefault();
-
-            // Убираем выделение со всех
-            days.forEach(d => d.classList.remove('page-nav__day_chosen'));
-
-            // Выделяем выбранный
-            day.classList.add('page-nav__day_chosen');
-
-            // Устанавливаем выбранную дату
-            selectedDate = day.dataset.date; // Предположим, что в HTML у элементов есть data-date с датой, например, '2023-10-07'
-
-            // Загружаем данные по выбранной дате
-            fetch('/api/client-data' + (selectedDate ? `?date=${selectedDate}` : ''))
-                .then(response => response.json())
-                .then(data => {
-                    renderMovies(data);
-                })
-                .catch(err => {
-                    console.error('Ошибка обновления данных:', err);
-                });
         });
-    });
-            
     }
 });

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Hall;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class HallController extends Controller
 {
@@ -15,25 +16,31 @@ class HallController extends Controller
             'seats_per_row' => 'required|integer|min:1|max:20',
         ]);
 
-        $validated['name'] = mb_ucfirst($validated['name']);
+        // Преобразование имени
+        $validated['name'] = ucfirst(mb_strtolower($validated['name']));
 
-        // Создаём зал с начальной конфигурацией
-        $hall = Hall::create($validated);
+        // Использование транзакции для целостности
+        $hall = DB::transaction(function () use ($validated) {
+            $hall = Hall::create($validated);
 
-        for ($row = 1; $row <= $hall->rows; $row++) {
-            for ($seat = 1; $seat <= $hall->seats_per_row; $seat++) {
-                $hall->seats()->create([
-                    'row_number' => $row,
-                    'seat_number' => $seat,
-                    'type' => 'standart',
-                ]);
+            // Создаем места
+            for ($row = 1; $row <= $hall->rows; $row++) {
+                for ($seat = 1; $seat <= $hall->seats_per_row; $seat++) {
+                    $hall->seats()->create([
+                        'row_number' => $row,
+                        'seat_number' => $seat,
+                        'type' => 'standart',
+                    ]);
+                }
             }
-        }
 
-        $hall->price()->create([
-            'standart_price' => 350,
-            'vip_price' => 450,
-        ]);
+            // Создаем цену
+            $hall->price()->create([
+                'standart_price' => 350,
+                'vip_price' => 450,
+            ]);
+            return $hall;
+        });
 
         return response()->json($hall);
     }
@@ -45,22 +52,22 @@ class HallController extends Controller
             'seats_per_row' => 'required|integer|min:1|max:20',
             'seats' => 'required|array',
         ]);
-
+        // Обновляем параметры зала
         $hall->update([
             'rows' => $validated['rows'],
             'seats_per_row' => $validated['seats_per_row'],
         ]);
 
-        // Удаляем старые места и создаём новые
+        // Обновляем места, удаляя старые
         $hall->seats()->delete();
         $hall->seats()->createMany($validated['seats']);
-
 
         return response()->json($hall->load('seats'));
     }
 
     public function destroy(Hall $hall)
     {
+        // Можно добавить транзакцию, если есть связанные модели
         $hall->delete();
 
         return response()->json(['success' => true]);

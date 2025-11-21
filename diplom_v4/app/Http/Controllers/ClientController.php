@@ -24,18 +24,7 @@ class ClientController extends Controller
 
     public function getClientData()
     {
-       /* $screenings = Screening::with(['movie', 'hall'])
-            ->whereHas('hall', fn($q) => $q->where('is_active', true))
-            ->orderBy('start_time')
-            ->get()
-            ->map(fn($s) => [
-                'id' => $s->id,
-                'hall_id' => $s->hall_id,
-                'movie_id' => $s->movie_id,
-                'start_time' => $s->start_time->format('H:i'),
-            ]);*/
-
-          $screenings = Screening::with(['movie', 'hall'])
+        $screenings = Screening::with(['movie', 'hall'])
             ->whereHas('hall', fn($q) => $q->where('is_active', true))
             ->where('start_time', '>=', Carbon::today()->startOfDay()) // показывать только будущие сеансы
             ->orderBy('start_time')
@@ -83,7 +72,6 @@ class ClientController extends Controller
       
         $screening = Screening::with(['movie', 'hall'])->findOrFail($bookingData['screening_id']);
         $selectedSeats = Seat::whereIn('id', $bookingData['seats'])->get();
-//        $seatNumbers = implode(', ', $bookingData['seat_numbers']);
         $seatNumbers = collect($bookingData['seat_numbers'])
             ->groupBy(fn($number, $index) => $selectedSeats[$index]->row_number)
             ->map(fn($numbers, $row) => "Ряд $row: " . $numbers->implode(', '))

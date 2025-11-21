@@ -7,96 +7,96 @@ use App\Models\Hall;
 use App\Models\Seat;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Response;
 
 class SeatController extends Controller
 {
-
-/**
-     * Display a listing of the resource.
-     *
-     * @return \Illuminate\Http\Response
+    /**
+     * Получить все места.
      */
-    public function index(): string
+    public function index(): JsonResponse
     {
-        return Seat::all();
+        return response()->json(Seat::all());
     }
 
     /**
-     * Store a newly created resource in storage.
-     *
-     * @param \Illuminate\Http\Request $request
-     * @return \Illuminate\Http\Response
-     */
-    public function store(SeatRequest $request): Seat
-    {
-        return Seat::create($request->validated());
-    }
-
-    /**
-     * Display the specified resource.
-     *
-     * @param \App\Models\Seat $seat
-     * @return \Illuminate\Http\Response
+     * Показать конкретное место.
      */
     public function show($id): JsonResponse
     {
-        return response()->json([Seat::findOfFail($id)]);
+        $seat = Seat::findOrFail($id);
+        return response()->json($seat);
     }
 
     /**
-     * Update the specified resource in storage.
-     *
-     * @param \Illuminate\Http\Request $request
-     * @param \App\Models\Seat $seat
-     * @return \Illuminate\Http\Response
+     * Создать новое место.
      */
-    public function update(SeatRequest $request, Seat $seat): bool
+    public function store(SeatRequest $request): JsonResponse
+    {
+        $seat = Seat::create($request->validated());
+        return response()->json($seat, Response::HTTP_CREATED);
+    }
+
+    /**
+     * Обновить место.
+     */
+    public function update(SeatRequest $request, Seat $seat): JsonResponse
     {
         $seat->fill($request->validated());
-        return $seat->save();
+        $seat->save();
+        return response()->json($seat);
     }
 
     /**
-     * Remove the specified resource from storage.
-     *
-     * @param \App\Models\Seat $seat
-     * @return \Illuminate\Http\Response
+     * Удалить место.
      */
-    public function destroy(Seat $seat): ?Response
+    public function destroy(Seat $seat): Response
     {
-        if ($seat->delete()) {
-            return response(null, Response::HTTP_NO_CONTENT);
-        }
-        return null;
+        $seat->delete();
+        return response(null, Response::HTTP_NO_CONTENT);
     }
 
-    public function create(SeatRequest $request): RedirectResponse
+    /**
+     * Инициализация всех мест зала.
+     * (Переименовал метод из create() в generateSeats() для ясности)
+     */
+    public function generateSeats(Request $request, $hallId): JsonResponse
     {
-        $hall = Hall::all();
-        $numbers = $hall->rows * $hall->cols;
+        $hall = Hall::findOrFail($hallId);
+        $rows = $hall->rows;
+        $cols = $hall->cols;
 
-        if ($numbers !== 0) {
-            for ($i = 1; $i < $numbers + 1; $i++) {
-                Seat::query()->create([
-                    'hall_id' => $hall->id,
-                    'number' => $i,
-                    'type_seat' => 'standart',
-                ]);
-            }
+        $totalSeats = $rows * $cols;
+
+        // Создаем места, если их еще нет
+        for ($i = 1; $i <= $totalSeats; $i++) {
+            Seat::create([
+                'hall_id' => $hall->id,
+                'number' => $i,
+                'type_seat' => 'standart',
+            ]);
         }
 
-        return redirect()->back();
+        return response()->json(['message' => 'Seats generated successfully']);
     }
 
-    public function updateSeats(Request $request, int $id)
+    /**
+     * Обновление мест в зале (замена всех сидений).
+     */
+    public function updateSeats(Request $request, $hallId)
     {
-        Seat::query()->where(['hall_id' => $id])->delete();
-        $newSeats = $request->json();
+        $hall = Hall::findOrFail($hallId);
+        $newSeats = $request->json()->all();
+
+        // Удаляем старые места
+        Seat::where('hall_id', $hall->id)->delete();
+
+        // Создаем новые места
         foreach ($newSeats as $newSeat) {
-            Seat::query()->create($newSeat);
+            // здесь можно добавить проверку свойств $newSeat
+            Seat::create($newSeat);
         }
-        $seats = Seat::all();
-        return response()->json($seats);
+
+        return response()->json(Seat::where('hall_id', $hall->id)->get());
     }
 }

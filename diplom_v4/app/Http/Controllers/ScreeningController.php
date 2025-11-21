@@ -4,40 +4,56 @@ namespace App\Http\Controllers;
 
 use App\Models\Screening;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 
 class ScreeningController extends Controller
 {
     public function update(Request $request)
-    {
-        $request->validate([
-            'hall_ids' => 'required|array',
-            'hall_ids.*' => 'required|exists:halls,id',
-            'screenings' => 'nullable|array',
-            'screenings.*.hall_id' => 'required|exists:halls,id',
-            'screenings.*.movie_id' => 'required|exists:movies,id',
-            'screenings.*.start_time' => 'required|date_format:H:i',
-            'screenings.*.end_time' => 'required|date_format:H:i',
+{
+    $request->validate([
+        'hall_ids' => 'required|array',
+        'hall_ids.*' => 'required|exists:halls,id',
+        'screenings' => 'nullable|array',
+        'screenings.*.hall_id' => 'required|exists:halls,id',
+        'screenings.*.movie_id' => 'required|exists:movies,id',
+        'screenings.*.start_time' => 'required|date_format:H:i',
+        'screenings.*.end_time' => 'required|date_format:H:i',
+    ]);
+
+    // Удаляем все старые сеансы для указанных залов
+    Screening::whereIn('hall_id', $request->hall_ids)->delete();
+
+    // Создаем новые сеансы
+    $created = [];
+    foreach ($request->screenings ?? [] as $data) {
+        // Создаем каждый сеанс, убедившись, что start_time и end_time имеют правильный формат и дату
+        $startTime = $data['start_time'];
+        $endTime = $data['end_time'];
+
+        $date = Carbon::today()->toDateString(); // 'Y-m-d'
+
+        // Используем Carbon для установки времени
+        $startDateTime = Carbon::parse($date)->setTimeFromTimeString($startTime);
+        $endDateTime = Carbon::parse($date)->setTimeFromTimeString($endTime);
+
+
+        $screening = Screening::create([
+            'hall_id' => $data['hall_id'],
+            'movie_id' => $data['movie_id'],
+            'start_time' => $startDateTime,
+            'end_time' => $endDateTime,
         ]);
-
-        // Удаляем старые сеансы и добавляем новые
-        Screening::whereIn('hall_id', $request->hall_ids)->delete();
-
-        $created = [];
-        foreach ($request->screenings ?? [] as $data) {
-            $screening = Screening::create($data);
-            $created[] = [
-                'id' => $screening->id,
-                'hall_id' => $screening->hall_id,
-                'movie_id' => $screening->movie_id,
-                'start_time' => $screening->start_time->format('H:i'),
-                'end_time' => $screening->end_time->format('H:i'),
-                'title' => $screening->movie->title,
-            ];
-        }
-
-        return response()->json($created);
+        $created[] = [
+            'id' => $screening->id,
+            'hall_id' => $screening->hall_id,
+            'movie_id' => $screening->movie_id,
+            'start_time' => $screening->start_time,
+            'end_time' => $screening->end_time,
+        ];
     }
 
+    return response()->json($created);
+}
     // Инфо зала и цены, остальное загружается через hall.js
     public function showHall(Screening $screening)
     {
@@ -53,9 +69,9 @@ public function getScreeningData(Screening $screening)
     $currentTime = now();
 
     // Проверяем, прошел ли сеанс
-    if ($screening->end_time < $currentTime) {
-        return response()->json(['error' => 'Сеанс уже прошел'], 403);
-    }
+if ($screening->start_time->lt($currentTime)) {
+    return response()->json(['error' => 'Сеанс уже прошел'], 403);
+}
 
     $screening->load(['hall.seats', 'tickets']);
 
