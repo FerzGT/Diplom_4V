@@ -1,3 +1,4 @@
+let selectedDate = null;
 document.addEventListener('DOMContentLoaded', () => {
     const container = document.querySelector('.main');
     const days = document.querySelectorAll('.page-nav__day');
@@ -69,7 +70,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Навигация по датам
     function dateNavigation() {
-        days.forEach(day => {
+     /*  days.forEach(day => {
             day.addEventListener('click', e => {
                 e.preventDefault();
 
@@ -85,6 +86,31 @@ document.addEventListener('DOMContentLoaded', () => {
                         console.error('Ошибка обновления данных:', err);
                     });
             });
+        });*/
+        days.forEach(day => {
+        day.addEventListener('click', e => {
+            e.preventDefault();
+
+            // Убираем выделение со всех
+            days.forEach(d => d.classList.remove('page-nav__day_chosen'));
+
+            // Выделяем выбранный
+            day.classList.add('page-nav__day_chosen');
+
+            // Устанавливаем выбранную дату
+            selectedDate = day.dataset.date; // Предположим, что в HTML у элементов есть data-date с датой, например, '2023-10-07'
+
+            // Загружаем данные по выбранной дате
+            fetch('/api/client-data' + (selectedDate ? `?date=${selectedDate}` : ''))
+                .then(response => response.json())
+                .then(data => {
+                    renderMovies(data);
+                })
+                .catch(err => {
+                    console.error('Ошибка обновления данных:', err);
+                });
         });
+    });
+            
     }
 });

@@ -13,7 +13,7 @@ document.addEventListener('DOMContentLoaded', () => {
         .catch(err => {
             console.error('Ошибка загрузки данных:', err);
         });
-
+   
     // Рендеринг зала и мест
     function renderHall(screening) {
         wrapper.innerHTML = '';

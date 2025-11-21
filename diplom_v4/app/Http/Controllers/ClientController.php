@@ -24,7 +24,7 @@ class ClientController extends Controller
 
     public function getClientData()
     {
-        $screenings = Screening::with(['movie', 'hall'])
+       /* $screenings = Screening::with(['movie', 'hall'])
             ->whereHas('hall', fn($q) => $q->where('is_active', true))
             ->orderBy('start_time')
             ->get()
@@ -33,7 +33,19 @@ class ClientController extends Controller
                 'hall_id' => $s->hall_id,
                 'movie_id' => $s->movie_id,
                 'start_time' => $s->start_time->format('H:i'),
-            ]);
+            ]);*/
+
+          $screenings = Screening::with(['movie', 'hall'])
+            ->whereHas('hall', fn($q) => $q->where('is_active', true))
+            ->where('start_time', '>=', Carbon::today()->startOfDay()) // показывать только будущие сеансы
+            ->orderBy('start_time')
+            ->get()
+            ->map(fn($s) => [
+             'id' => $s->id,
+             'hall_id' => $s->hall_id,
+             'movie_id' => $s->movie_id,
+             'start_time' => $s->start_time->format('H:i'),
+    ]);
 
         $halls = Hall::whereIn('id', $screenings->pluck('hall_id'))->get();
         $movies = Movie::whereIn('id', $screenings->pluck('movie_id'))->get();
@@ -61,9 +73,14 @@ class ClientController extends Controller
 
     // Универсальная функция для страницы оплаты и билета
     private function getBookingData(Request $request)
-    {
-        $bookingData = $request->session()->get('booking_data');
+        {
+           $bookingData = $request->session()->get('booking_data');
 
+        if (!$bookingData) {
+        // Выбросить исключение
+        abort(404, 'Бронирование не найдено.');
+        }
+      
         $screening = Screening::with(['movie', 'hall'])->findOrFail($bookingData['screening_id']);
         $selectedSeats = Seat::whereIn('id', $bookingData['seats'])->get();
 //        $seatNumbers = implode(', ', $bookingData['seat_numbers']);
@@ -82,16 +99,25 @@ class ClientController extends Controller
     // Страница оплаты
     public function showPayment(Request $request)
     {
+        try {
         $data = $this->getBookingData($request);
+        } catch (\Exception $e) {
+        return redirect()->route('index')->withErrors('Данные бронирования потерялись или недоступны.');
+    }
 
-        return view('client.payment', $data);
+    return view('client.payment', $data);
     }
 
     // Генерация билета
     public function generateTicket(Request $request)
     {
+        try {
         $data = $this->getBookingData($request);
-
+        } catch (\Exception $e) {
+        return redirect()->route('index')->withErrors('Данные бронирования потерялись или недоступны.');
+        }
+        
+        $data = $this->getBookingData($request);
         // Содержимое QR-кода
         $text = implode('|', [
             $data['screening']->movie->title,
@@ -101,6 +127,9 @@ class ClientController extends Controller
         ]);
 
         $bookingData = $request->session()->get('booking_data');
+        if (!$bookingData) {
+           throw new \Exception('Нет данных бронирования');
+        }
         foreach ($bookingData['seats'] as $seatId) {
             Ticket::firstOrCreate(
                 [

@@ -47,13 +47,22 @@ class ScreeningController extends Controller
         return view('client.hall', compact('screening','movie', 'hall'));
     }
 
-    public function getScreeningData(Screening $screening)
-    {
-        $screening->load(['hall.seats', 'tickets']);
+public function getScreeningData(Screening $screening)
+{
+    // Получаем текущее время
+    $currentTime = now();
 
-        return response()->json([
-            'hall' => $screening->hall,
-            'booked_seats' => $screening->tickets->pluck('seat_id'),
-        ]);
+    // Проверяем, прошел ли сеанс
+    if ($screening->end_time < $currentTime) {
+        return response()->json(['error' => 'Сеанс уже прошел'], 403);
     }
+
+    $screening->load(['hall.seats', 'tickets']);
+
+    return response()->json([
+        'hall' => $screening->hall,
+        'booked_seats' => $screening->tickets->pluck('seat_id'),
+    ]);
+}
+
 }
