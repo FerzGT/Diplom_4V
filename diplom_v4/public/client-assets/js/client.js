@@ -66,6 +66,22 @@ document.addEventListener('DOMContentLoaded', () => {
 
             container.appendChild(movieSection);
         });
+        const now = new Date();
+
+  // Обходим все кнопки бронирования
+        document.querySelectorAll('.movie__btn').forEach(btn => {
+        const timeStr = btn.innerHTML.trim();
+        const hours = parseInt(timeStr.slice(0, 2));
+        const minutes = parseInt(timeStr.slice(3, 5));
+
+        const screeningTime = new Date();
+        screeningTime.setHours(hours, minutes, 0, 0);
+    
+        if (screeningTime < now) {
+            btn.disabled = true;
+            btn.classList.add('blocked'); // стили для заблокированных
+        }
+    });
     }
 
     // Навигация по датам
@@ -97,20 +113,12 @@ document.addEventListener('DOMContentLoaded', () => {
             // Выделяем выбранный
             day.classList.add('page-nav__day_chosen');
 
-            // Устанавливаем выбранную дату
-            selectedDate = day.dataset.date; // Предположим, что в HTML у элементов есть data-date с датой, например, '2023-10-07'
+            // Получение даты из data-атрибута
+            const selectedDate = day.dataset.date; 
 
             // Загружаем данные по выбранной дате
-            fetch('/api/client-data' + (selectedDate ? `?date=${selectedDate}` : ''))
-                .then(response => response.json())
-                .then(data => {
-                    renderMovies(data);
-                })
-                .catch(err => {
-                    console.error('Ошибка обновления данных:', err);
-                });
-        });
+            loadMoviesByDate(selectedDate);
     });
-            
+    });        
     }
 });
