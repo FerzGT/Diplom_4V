@@ -432,3 +432,8 @@ body {
     display: none;
   }
 }
+button.blocked {
+  opacity: 0.5;            /* полупрозрачность */
+  cursor: not-allowed;     /* курсор «запрет» */
+  pointer-events: none;    /* запретить клик (опционально) */
+}

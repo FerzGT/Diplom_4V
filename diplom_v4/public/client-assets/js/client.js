@@ -14,75 +14,45 @@ document.addEventListener('DOMContentLoaded', () => {
         });
 
     // Рендеринг фильмов и сеансов
-    function renderMovies(data) {
-        container.innerHTML = '';
+    function renderMovies(data) {function renderMovies(data) {
+  // очищаем контейнер, например
+  const container = document.querySelector('.some-container'); // замените на ваш селектор
+  container.innerHTML = '';
 
-        data.movies.forEach(movie => {
-            const movieScreenings = data.screenings.filter(s => s.movie_id === movie.id);
+  data.forEach(movie => {
+    // создаем блок фильма
+    const movieDiv = document.createElement('div');
+    movieDiv.classList.add('movie');
 
-            if (movieScreenings.length === 0) return;
+    // заголовок фильма (или другие детали)
+    const title = document.createElement('h3');
+    title.textContent = movie.title;
+    movieDiv.appendChild(title);
 
-            const movieSection = document.createElement('section');
-            movieSection.classList.add('movie');
+    // создаем список сеансов
+    const seancesList = document.createElement('div');
+    seancesList.classList.add('seances');
 
-            movieSection.innerHTML = `
-                <div class="movie__info">
-                    <div class="movie__poster">
-                        <img class="movie__poster-image" alt="${movie.title} постер" src="${movie.poster_url}">
-                    </div>
-                    <div class="movie__description">
-                        <h2 class="movie__title">${movie.title}</h2>
-                        <p class="movie__synopsis">${movie.description}</p>
-                        <p class="movie__data">
-                            <span class="movie__data-duration">${movie.duration} минут</span>
-                            <span class="movie__data-origin">${movie.country}</span>
-                        </p>
-                    </div>
-                </div>
-            `;
+    movie.seances.forEach(s => {
+      const btn = document.createElement('button');
+      btn.className = 'movie__btn';
 
-            const halls = [...new Set(movieScreenings.map(s => s.hall_id))];
-            halls.forEach(hallId => {
-                const hallName = data.halls.find(h => h.id === hallId).name;
-                if (!hallName) return;
+      // допустим, s.start_time — строка вроде "12:30"
+      btn.innerHTML = s.start_time;
 
-                const hallSection  = document.createElement('div');
-                hallSection.classList.add('movie-seances__hall');
-                hallSection.innerHTML = `<h3 class="movie-seances__hall-title">${hallName}</h3>`;
+      // сохраняем время в data-time для надежного извлечения
+      btn.dataset.time = s.start_time;
 
-                const screeningsList  = document.createElement('ul');
-                screeningsList .classList.add('movie-seances__list');
-
-                movieScreenings.filter(s => s.hall_id === hallId).forEach(s=> {
-                    const screeningItem  = document.createElement('li');
-                    screeningItem.classList.add('movie-seances__time-block');
-                    screeningItem.innerHTML = `<a class="movie-seances__time" href="/hall/${s.id}">${s.start_time}</a>`;
-                    screeningsList.appendChild(screeningItem);
-                });
-
-                hallSection.appendChild(screeningsList);
-                movieSection.appendChild(hallSection);
-            });
-
-            container.appendChild(movieSection);
-        });
-        const now = new Date();
-
-  // Обходим все кнопки бронирования
-        document.querySelectorAll('.movie__btn').forEach(btn => {
-        const timeStr = btn.innerHTML.trim();
-        const hours = parseInt(timeStr.slice(0, 2));
-        const minutes = parseInt(timeStr.slice(3, 5));
-
-        const screeningTime = new Date();
-        screeningTime.setHours(hours, minutes, 0, 0);
-    
-        if (screeningTime < now) {
-            btn.disabled = true;
-            btn.classList.add('blocked'); // стили для заблокированных
-        }
+      seancesList.appendChild(btn);
     });
-    }
+
+    movieDiv.appendChild(seancesList);
+    container.appendChild(movieDiv);
+  });
+
+  // после рендера вызываем блокировку
+  blockPastSeances();
+}}
 
     // Навигация по датам
     function dateNavigation() {
@@ -120,5 +90,39 @@ document.addEventListener('DOMContentLoaded', () => {
             loadMoviesByDate(selectedDate);
     });
     });        
+    }
+    document.querySelectorAll('.page-nav__day').forEach(day => {
+    day.addEventListener('click', e => {
+    e.preventDefault();
+
+    // Убираем выделение у всех дат
+    document.querySelectorAll('.page-nav__day').forEach(d => d.classList.remove('page-nav__day_chosen'));
+    // Выделяем выбранную
+    day.classList.add('page-nav__day_chosen');
+
+    // Получаем выбранную дату
+    const selectedDate = day.dataset.date;
+
+    // Загружаем фильмы и сеансы для выбранной даты
+    loadMoviesByDate(selectedDate);
+  });
+});
+    function blockPastSeances() {
+    const now = new Date();
+    document.querySelectorAll('.movie__btn').forEach(btn => {
+    const timeStr = btn.dataset.time; // предполагается, что время хранится в data-time
+    if (!timeStr) return; // если по каким-то причинам data-time отсутствует
+    const [hoursStr, minutesStr] = timeStr.split(':');
+    const hours = parseInt(hoursStr);
+    const minutes = parseInt(minutesStr);
+
+    const screeningTime = new Date();
+    screeningTime.setHours(hours, minutes, 0, 0);
+
+    if (screeningTime < now) {
+      btn.disabled = true; // блокируем кнопку
+      btn.classList.add('blocked'); // добавляем стиль блокировки
+        }
+    });
     }
 });
